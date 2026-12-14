@@ -1,10 +1,20 @@
 from fastapi import HTTPException
-
+from utils.password import password_hash
 from database.connection import db
+from utils.jwt import create_access_token
+import os
+import mailtrap as mt
+from dotenv import load_dotenv
+load_dotenv()
+MAILTRAP_API_KEY = os.getenv("MAILTRAP_KEY")
+MAILTRAP_INBOX_ID = int(os.getenv("MAILTRAP_INBOX_ID"))
 user_collection = db["users"]
+
+
 
 # add user
 async def create_user(user_data):
+    user_data["password"]=password_hash.hash(user_data["password"])
     result = await user_collection.insert_one(user_data)
     return {
         "message": "User created successfully"
@@ -13,20 +23,46 @@ async def create_user(user_data):
 
 #getallusers
 async def getall_users():
-    result=[]
+    result = []
     async for user in user_collection.find():
-        user["_id"]=str(user["_id"])
+        user["_id"] = str(user["_id"])
+        user.pop("password", None)
         result.append(user)
-    return result
 
+    return result
 #login
 async def login_user(email:str,password:str):
     result=await user_collection.find_one({"email":email})
     if result is None:
         raise HTTPException(status_code=404,detail="User not found")
-    if result["password"]!=password:
-        raise HTTPException(status_code=401,detail="Invalid password")
+
+    if not password_hash.verify(password, result["password"]):
+        raise HTTPException(
+            status_code=401,
+            detail="Invalid credentials"
+        )
+    access_token = create_access_token(
+        data={"sub": result["email"]}
+    )# Send login notification
+    mail = mt.Mail(
+        sender=mt.Address(
+            email="hello@example.com",
+            name="FastAPI Application"
+        ),
+        to=[mt.Address(email=email)],
+        subject="Login Notification",
+        text="Your account has been logged in successfully."
+    )
+
+    client = mt.MailtrapClient(
+        token=MAILTRAP_API_KEY,
+        sandbox=True,
+        sandbox_id=MAILTRAP_INBOX_ID
+    )
+
+    client.send(mail)
     return {
         "message": "Login successful",
-        "email":result["email"]
+        "access_token": access_token,
+        "token_type": "bearer"
     }
