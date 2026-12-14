@@ -13,10 +13,10 @@ async def create_product(product_data):
 
 
 # GET ALL PRODUCTS
-async def getall_products():
+async def getall_products(page:int,limit:int):
+    skip=(page-1)*limit
     result = []
-
-    async for product in product_collection.find():
+    async for product in product_collection.find().skip(skip).limit(limit):
         product["_id"] = str(product["_id"])
         result.append(product)
     return result

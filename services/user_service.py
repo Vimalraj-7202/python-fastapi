@@ -1,7 +1,7 @@
 from fastapi import HTTPException
 from utils.password import password_hash
 from database.connection import db
-from utils.jwt import create_access_token
+from utils.jwt import create_access_token,verify_token,create_refresh_token
 import os
 import mailtrap as mt
 from dotenv import load_dotenv
@@ -9,7 +9,6 @@ load_dotenv()
 MAILTRAP_API_KEY = os.getenv("MAILTRAP_KEY")
 MAILTRAP_INBOX_ID = int(os.getenv("MAILTRAP_INBOX_ID"))
 user_collection = db["users"]
-
 
 
 # add user
@@ -20,7 +19,6 @@ async def create_user(user_data):
         "message": "User created successfully"
     }
 
-
 #getallusers
 async def getall_users():
     result = []
@@ -30,7 +28,8 @@ async def getall_users():
         result.append(user)
 
     return result
-#login
+
+#user login
 async def login_user(email:str,password:str):
     result=await user_collection.find_one({"email":email})
     if result is None:
@@ -43,7 +42,11 @@ async def login_user(email:str,password:str):
         )
     access_token = create_access_token(
         data={"sub": result["email"]}
-    )# Send login notification
+    )
+    refresh_token = create_refresh_token(
+        data={"sub": result["email"]}
+    )
+    # Send login notification
     mail = mt.Mail(
         sender=mt.Address(
             email="hello@example.com",
@@ -53,16 +56,38 @@ async def login_user(email:str,password:str):
         subject="Login Notification",
         text="Your account has been logged in successfully."
     )
-
     client = mt.MailtrapClient(
         token=MAILTRAP_API_KEY,
         sandbox=True,
         sandbox_id=MAILTRAP_INBOX_ID
     )
-
     client.send(mail)
     return {
         "message": "Login successful",
         "access_token": access_token,
+
+        "refresh_token": refresh_token,
+        "token_type": "bearer"
+    }
+
+#generate refresh token
+async def refresh_access_token(refresh_token: str):
+    payload = verify_token(refresh_token)
+    if payload.get("type") != "refresh":
+        raise HTTPException(
+            status_code=401,
+            detail="Invalid refresh token"
+        )
+    email = payload.get("sub")
+    if not email:
+        raise HTTPException(
+            status_code=401,
+            detail="Invalid token payload"
+        )
+    new_access_token = create_access_token(
+        data={"sub": email, "type": "access"}
+    )
+    return {
+        "access_token": new_access_token,
         "token_type": "bearer"
     }

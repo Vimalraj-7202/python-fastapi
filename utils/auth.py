@@ -10,11 +10,8 @@ async def get_current_user(
 ):
     # Extract token
     token = credentials.credentials
-
     # Verify token
     payload = verify_token(token)
-
     # Extract email from JWT payload
     email = payload.get("sub")
-
     return email

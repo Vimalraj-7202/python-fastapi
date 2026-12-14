@@ -5,8 +5,8 @@ async def create_product_controller(product:Product):
     product_data=product.model_dump()
     return await create_product(product_data)
 
-async def get_all_products_controller():
-    return await getall_products()
+async def get_all_products_controller(page:int,limit:int):
+    return await getall_products(page,limit)
 
 async def update_product_controller(product_id:int,product:Product):
     product_data=product.model_dump()

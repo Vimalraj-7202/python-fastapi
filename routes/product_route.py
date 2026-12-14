@@ -7,8 +7,11 @@ from middleware.request_logger import log_requests
 product_collection=db["products"]
 router = APIRouter()
 @router.get("/getall_products",dependencies=[Depends(log_requests)])
-async def get_all_products():
-    return await get_all_products_controller()
+async def get_all_products(
+        page:int=Query(1,ge=1),
+        limit:int=Query(5,ge=1,le=100)
+):
+    return await get_all_products_controller(page,limit)
 
 @router.post("/create_product",status_code=status.HTTP_201_CREATED)
 async def create_product(product:Product):
